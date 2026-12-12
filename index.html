@@ -1,0 +1,101 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>CertVault Offline</title>
+<link rel="manifest" href="./manifest.json">
+<style>
+body{font-family:Arial,sans-serif;background:#111827;color:white;margin:0;padding:22px}
+main{max-width:650px;margin:auto}
+h1{color:#60a5fa}
+.card{background:#1f2937;padding:16px;border-radius:14px;margin:14px 0}
+input,button{box-sizing:border-box;width:100%;padding:12px;margin:7px 0;border-radius:8px;border:0}
+button{background:#2563eb;color:white;font-weight:bold}
+.item{border-bottom:1px solid #475569;padding:12px 0}
+a{color:#93c5fd}
+small{color:#cbd5e1}
+</style>
+</head>
+<body>
+<main>
+<h1>CertVault Offline</h1>
+<p>Your personal certificate library.</p>
+<div class="card">
+<h3>Add certificate</h3>
+<input id="name" placeholder="Certificate name">
+<input id="category" placeholder="Category">
+<input id="file" type="file" accept=".pdf,image/*">
+<button onclick="addCertificate()">Save on this phone</button>
+<small id="status">Files are stored locally on this device.</small>
+</div>
+<div class="card">
+<h3>My certificates</h3>
+<input id="search" placeholder="Search certificates" oninput="showCertificates()">
+<div id="list">Loading...</div>
+</div>
+</main>
+<script>
+let db;
+const request=indexedDB.open("CertVaultOffline",1);
+request.onupgradeneeded=e=>{
+ e.target.result.createObjectStore("certificates",{keyPath:"id",autoIncrement:true});
+};
+request.onsuccess=e=>{
+ db=e.target.result;
+ showCertificates();
+};
+request.onerror=()=>document.getElementById("status").textContent="Storage could not be opened.";
+
+function addCertificate(){
+ const name=document.getElementById("name").value.trim();
+ const category=document.getElementById("category").value.trim();
+ const file=document.getElementById("file").files[0];
+ if(!name||!file){alert("Enter a name and choose a file.");return;}
+ const tx=db.transaction("certificates","readwrite");
+ tx.objectStore("certificates").add({name,category,fileName:file.name,file,type:file.type});
+ tx.oncomplete=()=>{
+  document.getElementById("name").value="";
+  document.getElementById("category").value="";
+  document.getElementById("file").value="";
+  document.getElementById("status").textContent="Certificate saved on this phone.";
+  showCertificates();
+ };
+ tx.onerror=()=>alert("Could not save. Phone storage may be full.");
+}
+function showCertificates(){
+ if(!db)return;
+ const query=document.getElementById("search").value.toLowerCase();
+ const list=document.getElementById("list");
+ const tx=db.transaction("certificates","readonly");
+ const req=tx.objectStore("certificates").getAll();
+ req.onsuccess=()=>{
+  list.innerHTML="";
+  const items=req.result.filter(x=>(x.name+" "+x.category).toLowerCase().includes(query));
+  if(!items.length){list.textContent="No saved certificates yet.";return;}
+  items.forEach(x=>{
+   const div=document.createElement("div");
+   div.className="item";
+   const title=document.createElement("strong");
+   title.textContent=x.name;
+   const detail=document.createElement("p");
+   detail.textContent=(x.category||"Uncategorised")+" • "+x.fileName;
+   const open=document.createElement("button");
+   open.textContent="Open certificate";
+   open.onclick=()=>{
+    const url=URL.createObjectURL(x.file);
+    window.open(url,"_blank");
+   };
+   div.append(title,detail,open);
+   list.appendChild(div);
+  });
+ };
+}
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
