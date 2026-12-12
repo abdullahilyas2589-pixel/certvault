@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CertVault V3 Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111827;
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+    button {
+      padding: 13px 22px;
+      border: 0;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 16px;
+      margin: 10px;
+    }
+    #status {
+      margin-top: 25px;
+      color: #a7f3d0;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>CertVault V3</h1>
+  <p>Secure Google connection test</p>
+
+  <button id="connect" disabled onclick="connectGoogle()">
+    Connect Google
+  </button>
+
+  <div id="status">Loading Google services...</div>
+
+  <script>
+    const CLIENT_ID = "833929992425-3anr3qerqug6avj2lfic46iv0litc4h1";
+    const API_KEY = "http://833929992425-3anr3qerqug6avj2lfic46iv0litc4h1.apps.googleusercontent.com/";
+    const APP_ID = "833929992425";
+
+    const SCOPES =
+      "https://www.googleapis.com/auth/drive.file";
+
+    let tokenClient;
+    let accessToken = null;
+    let pickerReady = false;
+    let identityReady = false;
+
+    function setStatus(message) {
+      document.getElementById("status").textContent = message;
+    }
+
+    function checkReady() {
+      if (pickerReady && identityReady) {
+        document.getElementById("connect").disabled = false;
+        setStatus("Ready to connect.");
+      }
+    }
+
+    function onApiLoad() {
+      gapi.load("picker", () => {
+        pickerReady = true;
+        checkReady();
+      });
+    }
+
+    function onIdentityLoad() {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: SCOPES,
+        callback: (response) => {
+          if (response.error) {
+            setStatus("Google authorization failed.");
+            return;
+          }
+
+          accessToken = response.access_token;
+          setStatus("Google connected. Opening file picker...");
+          openPicker();
+        }
+      });
+
+      identityReady = true;
+      checkReady();
+    }
+
+    function connectGoogle() {
+      tokenClient.requestAccessToken({
+        prompt: "consent"
+      });
+    }
+
+    function openPicker() {
+      const picker = new google.picker.PickerBuilder()
+        .setAppId(APP_ID)
+        .setDeveloperKey(API_KEY)
+        .setOAuthToken(accessToken)
+        .setOrigin(window.location.protocol + "//" + window.location.host)
+        .addView(google.picker.ViewId.DOCS)
+        .setCallback(pickerCallback)
+        .build();
+
+      picker.setVisible(true);
+    }
+
+    function pickerCallback(data) {
+      if (data.action === google.picker.Action.PICKED) {
+        const file = data.docs[0];
+
+        setStatus(
+          "Connection successful! Selected: " + file.name
+        );
+      } else if (data.action === google.picker.Action.CANCEL) {
+        setStatus("Picker closed. Google connection was successful.");
+      }
+    }
+  </script>
+
+  <script async defer
+    src="https://apis.google.com/js/api.js"
+    onload="onApiLoad()"></script>
+
+  <script async defer
+    src="https://accounts.google.com/gsi/client"
+    onload="onIdentityLoad()"></script>
+
+</body>
+</html>
