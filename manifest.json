@@ -1,0 +1,10 @@
+{
+  "name": "CertVault Offline",
+  "short_name": "CertVault",
+  "description": "My personal certificate manager",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111827",
+  "theme_color": "#111827"
+}
